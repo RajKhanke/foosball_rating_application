@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in | Online study app</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+</head>
+<body>
+  <form class="box" method="POST" action="{{ form_action }}">
+    <div style="font-size:2rem; margin-bottom:6px;">🔒</div>
+    <h1>Online study app</h1>
+    <p class="sub">Enter the password to open the app.</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    <input type="password" name="password" placeholder="Password" required autofocus autocomplete="current-password">
+    <button type="submit">Unlock</button>
+  </form>
+</body>
+</html>

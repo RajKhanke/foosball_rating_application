@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verify Teams | Foosball Challenge</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/face_capture.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/verify.css') }}">
+</head>
+<body>
+  <a href="{{ back_url }}" class="back-link">{{ back_text }}</a>
+  <h1>{{ heading }}</h1>
+  <p class="sub">
+    Score <b style="color:#38bdf8;">{{ score }}</b> · ⚪ {{ t1_names }} <em>vs</em> 🟡 {{ t2_names }}<br>
+    Take <b>one live photo per team</b> with <b>both teammates in the frame together</b>. The score is saved only when both photos match the registered faces.
+    Expires at {{ expires }}.
+  </p>
+
+  <div id="teams"></div>
+
+  <div class="card" id="active-card">
+    <div class="active-head">
+      <div class="faces" id="active-faces"></div>
+      <div>
+        <div id="active-title" style="font-weight:700; font-size:1.02rem;"></div>
+        <div id="active-sub" style="color:var(--muted); font-size:0.8rem; line-height:1.35;"></div>
+      </div>
+    </div>
+    <div id="capture"></div>
+    <div id="msg" class="info"></div>
+    <button type="button" class="btn" id="verify-btn" disabled>Verify this team</button>
+  </div>
+
+  <form action="{{ cancel_url }}" method="POST" onsubmit="return confirm('Cancel this score? Nothing will be saved.');">
+    <button type="submit" class="btn-cancel">Cancel this score</button>
+  </form>
+
+  <script id="verify-config" type="application/json">{{ {"verify_url": verify_url, "teams": teams, "max_attempts": max_attempts}|tojson }}</script>
+  <script src="{{ url_for('static', filename='js/face_capture.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/verify.js') }}"></script>
+</body>
+</html>

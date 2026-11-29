@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ p.display_name }} | Player Profile</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/face_capture.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+</head>
+<body>
+
+  <div class="nav">
+    <a href="/" class="back-link">← Return to Leaderboard</a>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <div class="header-box">
+    <div class="profile-id">
+      {% if has_face %}
+        <img class="profile-photo" src="/face/{{ p.canonical|urlencode }}" alt="{{ p.display_name }}">
+      {% else %}
+        <div class="profile-photo profile-photo-ph">{{ p.display_name[:1] }}</div>
+      {% endif %}
+      <div>
+        <h1 class="player-title">{{ p.display_name }}</h1>
+        <span style="color:var(--muted); font-size:0.9rem;">
+          {% if p.has_played and p.current_rank %}Ranked #{{ p.current_rank }}{% else %}Unranked{% endif %} · {{ season_label }}
+          {% if has_face %}· ✅ Face verified profile{% endif %}
+        </span>
+      </div>
+    </div>
+    {% if p.has_played %}
+      <div class="rating-badge {{ 'val-pos' if p.rating > 0 else ('val-neg' if p.rating < 0 else 'val-zero') }}">
+        {{ '%+0.1f'|format(p.rating) }} pts
+      </div>
+    {% else %}
+      <div class="rating-badge" style="color: var(--muted); font-size: 0.95rem;">No games this season yet</div>
+    {% endif %}
+  </div>
+
+  {% if not has_face %}
+  <div class="card" style="border-color:#f59e0b;">
+    <h2>📷 Register face for {{ p.display_name }}</h2>
+    <p style="color:var(--muted); font-size:0.85rem; margin-bottom:8px;">
+      {% if require_face %}A registered face is required before this player can play a match.{% endif %}
+      Take a live photo now, in person. A face can be registered only once.
+    </p>
+    <form action="/register_face/{{ p.canonical }}" method="POST" id="register-face-form" data-photo-form data-photo-required="1">
+      <div id="reg-face-capture" data-capture></div>
+      <input type="hidden" name="photo_data" id="reg-photo-data">
+      <label style="display:flex; gap:6px; align-items:flex-start; margin-top:10px; font-size:0.78rem; color:#cbd5e1; cursor:pointer;">
+        <input type="checkbox" name="consent" required style="margin-top:2px;">
+        <span>I agree that my photo and face data are stored for match verification and shown on my profile.</span>
+      </label>
+      <button type="submit" class="btn" style="margin-top:12px; width:100%;">Register face</button>
+    </form>
+  </div>
+  <script src="{{ url_for('static', filename='js/face_capture.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/photo_form.js') }}"></script>
+  {% endif %}
+
+  <!-- KEY STATS -->
+  <div class="grid-stats">
+    <div class="stat-card">
+      <div class="stat-lbl">Matches</div>
+      <div class="stat-val">{{ p.matches }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">Record (W-L)</div>
+      <div class="stat-val">{{ p.wins }} - {{ p.losses }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">Win Rate</div>
+      <div class="stat-val">{{ win_rate }}%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">Streak</div>
+      <div class="stat-val {{ 'val-pos' if p.streak > 0 else ('val-neg' if p.streak < 0 else 'val-zero') }}">
+        {% if p.streak > 0 %}🔥 {{ p.streak }}W{% elif p.streak < 0 %}❄️ {{ p.streak|abs }}L{% else %}–{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ROLE METRICS -->
+  <div class="card">
+    <h2>Role Breakdown</h2>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <div style="background:rgba(15,23,42,0.6); padding:12px; border-radius:8px; border:1px solid var(--card-border);">
+        <b style="color:#38bdf8;">Defender</b>
+        <div style="margin-top:6px; font-size:0.9rem;">Matches: <b>{{ '%g'|format(p.def_count) }}</b></div>
+        <div style="font-size:0.9rem;">Wins: <b>{{ '%g'|format(p.def_wins) }}</b> ({{ def_win_rate }}%)</div>
+      </div>
+      <div style="background:rgba(15,23,42,0.6); padding:12px; border-radius:8px; border:1px solid var(--card-border);">
+        <b style="color:#38bdf8;">Attacker</b>
+        <div style="margin-top:6px; font-size:0.9rem;">Matches: <b>{{ '%g'|format(p.atk_count) }}</b></div>
+        <div style="font-size:0.9rem;">Wins: <b>{{ '%g'|format(p.atk_wins) }}</b> ({{ atk_win_rate }}%)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEAMMATE CHEMISTRY -->
+  <div class="card">
+    <h2>Teammate Chemistry</h2>
+    {% if teammates %}
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>Partner</th><th>Games</th><th>W - L</th><th>Win Rate</th></tr>
+          </thead>
+          <tbody>
+            {% for name, stat in teammates %}
+              <tr>
+                <td><b>{{ name }}</b></td>
+                <td>{{ stat.matches }}</td>
+                <td>{{ stat.wins }} - {{ stat.losses }}</td>
+                <td>{{ '%.0f'|format(stat.wins / stat.matches * 100) }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="color:var(--muted); font-size:0.9rem;">No matches played with teammates yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- OPPONENTS FACED -->
+  <div class="card">
+    <h2>Record vs Opponents</h2>
+    {% if opponents %}
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>Opponent</th><th>Games Faced</th><th>W - L</th><th>Win Rate</th></tr>
+          </thead>
+          <tbody>
+            {% for name, stat in opponents %}
+              <tr>
+                <td><b>{{ name }}</b></td>
+                <td>{{ stat.matches }}</td>
+                <td>{{ stat.wins }} - {{ stat.losses }}</td>
+                <td>{{ '%.0f'|format(stat.wins / stat.matches * 100) }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="color:var(--muted); font-size:0.9rem;">No opponents faced yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- MATCH LOG -->
+  <div class="card">
+    <h2>Personal Match History</h2>
+    {% if matches %}
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th><th>Role</th><th>Result</th><th>Score</th><th>Partner</th><th>Opponents</th><th>Rating Δ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in matches %}
+              <tr>
+                <td style="color:var(--muted);">{{ m.timestamp }}</td>
+                <td>{{ m.role }}</td>
+                <td>
+                  {% if m.won %}
+                    <span class="badge-win">WIN</span>
+                  {% else %}
+                    <span class="badge-loss">LOSS</span>
+                  {% endif %}
+                </td>
+                <td><b>{{ m.score }}</b></td>
+                <td>{{ m.partner }}</td>
+                <td>{{ m.opponents }}</td>
+                <td class="{{ 'val-pos' if m.delta > 0 else 'val-neg' }}" style="font-weight:700;">
+                  {{ '%+0.1f'|format(m.delta) }}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="color:var(--muted); font-size:0.9rem;">No match history found.</p>
+    {% endif %}
+  </div>
+
+</body>
+</html>

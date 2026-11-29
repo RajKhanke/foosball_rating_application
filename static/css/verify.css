@@ -1,0 +1,33 @@
+:root {
+  --bg: #0b1120; --card: #1e293b; --card-border: #334155;
+  --primary: #38bdf8; --text: #f8fafc; --muted: #94a3b8;
+  --win: #22c55e; --loss: #ef4444; --accent: #f59e0b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+body { background: var(--bg); color: var(--text); padding: 12px; max-width: 560px; margin: auto; }
+.back-link { color: var(--primary); text-decoration: none; font-size: 0.9rem; font-weight: 600; }
+h1 { font-size: 1.5rem; margin: 14px 0 4px; }
+.sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; line-height: 1.4; }
+.card { background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.team { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--card-border); background: rgba(15,23,42,0.5); margin-bottom: 8px; }
+.team.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+.team.done { border-color: rgba(34,197,94,0.6); background: rgba(34,197,94,0.1); }
+.faces { display: flex; flex: none; }
+.faces img, .faces .ph { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--card); }
+.faces > :not(:first-child) { margin-left: -12px; }
+.faces .ph { display: flex; align-items: center; justify-content: center; background: #334155; font-weight: 700; }
+.team .info { flex: 1; font-size: 0.88rem; line-height: 1.35; }
+.team .meta { color: var(--muted); font-size: 0.74rem; }
+.team .state { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-align: right; }
+.team.done .state { color: var(--win); }
+.team.active .state { color: var(--primary); }
+.btn { background: var(--primary); color: #0b1120; border: none; border-radius: 8px; padding: 11px 14px; font-weight: 700; cursor: pointer; width: 100%; font-size: 0.95rem; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-cancel { background: transparent; border: 1px solid rgba(239,68,68,0.5); color: #fca5a5; border-radius: 8px; padding: 9px 14px; cursor: pointer; width: 100%; font-weight: 600; }
+#msg { margin: 10px 0 8px; font-size: 0.84rem; min-height: 1.2em; text-align: center; line-height: 1.4; }
+#msg.err { color: #fca5a5; }
+#msg.ok { color: #86efac; }
+#msg.info { color: var(--muted); }
+.active-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.active-head .faces img, .active-head .faces .ph { width: 56px; height: 56px; border-color: var(--primary); }
+.fc { max-width: 420px; }

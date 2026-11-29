@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Final Mode | Foosball Challenge</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/face_capture.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/final.css') }}">
+</head>
+<body>
+
+  <div class="top-bar">
+    <a href="/" class="back-link">← Return to Leaderboard</a>
+    {% if fs %}
+      <form action="/final/new" method="POST" onsubmit="return confirm('Erase current Final and start a fresh one?');" style="margin:0;">
+        <button type="submit" class="btn-secondary">🆕 Start Fresh New Final</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <h1>🏆 4-Player Final Mode</h1>
+  <p class="subtitle">Season: {{ season_label }} · 3 Rotational Doubles Matches · 1 Single Champion</p>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  {% if show_choice_prompt %}
+    <!-- SAVED FINAL FOUND PROMPT (INCOMPLETE OR COMPLETED) -->
+    <div class="card">
+      <h2>{% if fs.champion %}Previous Final Completed (🏆 {{ fs.champion }}){% else %}Ongoing Final Found{% endif %}</h2>
+      <p style="color:var(--muted); font-size:0.9rem; margin-bottom:14px;">
+        {% if fs.champion %}
+          The last Final is finished (<b>3/3</b> matches completed). View the previous results or start a fresh Final?
+        {% else %}
+          An incomplete Final is saved in progress (<b>{{ fs.matches|selectattr('submitted')|list|length }}/3</b> matches completed). Continue it or erase it and start fresh?
+        {% endif %}
+      </p>
+      <div class="grid-2">
+        <a href="/final?action=resume" class="btn">
+          {% if fs.champion %}📂 View Previous Final{% else %}📂 Reload Old Incomplete Final{% endif %}
+        </a>
+        <form action="/final/new" method="POST" onsubmit="return confirm('This will erase the previous Final. Continue?');" style="margin:0;">
+          <button type="submit" class="btn btn-gold" style="width:100%;">🆕 Fresh New Final</button>
+        </form>
+      </div>
+    </div>
+
+  {% elif not fs %}
+    <!-- SETUP NEW 4-PLAYER FINAL -->
+    <div class="card">
+      <h2>
+        <span>Choose Finalists (Rank 1 to 4)</span>
+        {% if top4_defaults|length == 4 %}
+          <button type="button" class="btn-secondary" id="autofill-top4-btn">⚡ Auto-Fill Top 4</button>
+        {% endif %}
+      </h2>
+
+      {% if finalists|length < 4 %}
+        <p style="color:var(--muted); font-size:0.9rem;">Register at least 4 players on the main page to run a Final.</p>
+      {% else %}
+        <form action="/final/create" method="POST" id="final-setup-form">
+          <div class="grid-2" style="margin-bottom: 14px;">
+            {% for i in range(1, 5) %}
+              <div class="seed-box" data-seed="{{ i }}">
+                <label class="seed-lbl" for="seed_{{ i }}">Rank #{{ i }} Seed</label>
+                <select name="seed_{{ i }}" id="seed_{{ i }}" class="seed-select" required>
+                  <option value="">-- Choose player --</option>
+                  {% for f in finalists %}
+                    <option value="{{ f.canonical }}" data-face="{{ '1' if f.has_face else '0' }}">{{ f.name }}{% if not f.has_face %} (📷 no photo yet){% endif %}</option>
+                  {% endfor %}
+                </select>
+                <div class="seed-photo" hidden>
+                  <div class="seed-photo-note">📷 <b class="seed-photo-name"></b> has no registered face yet. Take their first live photo (only this player in the frame).</div>
+                  <div class="seed-capture"></div>
+                  <input type="hidden" name="seed_{{ i }}_photo">
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <label class="consent-row" id="final-consent" hidden>
+            <input type="checkbox" name="consent">
+            <span>I agree that the new photos and face data are stored for match verification and shown on the player profiles.</span>
+          </label>
+          <button type="submit" class="btn btn-gold" style="width:100%;">🎲 Create Draw (3 Balanced Matches)</button>
+        </form>
+      {% endif %}
+
+      <p class="rules-note">
+        <b>Rules:</b> Every player pairs with each of the other 3 once. AI automatically assigns White/Yellow sides and Defender/Attacker roles so every player plays <b>at least 1 Defender</b> and <b>at least 1 Attacker</b>.<br>
+        <b>Points:</b> Win = <b>+3</b> · Margin ≥ 6 = <b>+1</b> · 10–0 Shutout = <b>+1 extra</b> (max 5 pts). Tiebreakers: Points → Goal Diff → Entered Seed.
+        {% if require_face %}<br><b>Verification:</b> every Final score is saved only after a live team photo of both teams matches the registered faces.{% endif %}
+      </p>
+    </div>
+
+  {% else %}
+    <!-- ACTIVE OR COMPLETED FINAL VIEW -->
+    {% if fs.champion %}
+      <div class="champ-box">
+        <div class="champ-title">🏆 Congratulations! {{ fs.champion }} is the Champion!</div>
+        <div class="champ-sub">
+          {% if fs.runner_up %}🥈 Runner-up: <b>{{ fs.runner_up }}</b> · {% endif %}
+          3-Match Rotational Final Completed · Saved to <b>{{ fs.csv_file }}</b>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- FINAL POINTS TABLE -->
+    <div class="card">
+      <h2>Final Points Table</h2>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Player (Seed)</th>
+              <th>Played</th>
+              <th>Won</th>
+              <th>Loss</th>
+              <th>Points</th>
+              <th>Goal Diff</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in standings %}
+            <tr class="{{ 'winner-row' if row.rank == 1 and fs.champion else '' }}">
+              <td><b>#{{ row.rank }}</b>{% if row.rank == 1 and fs.champion %} 🏆{% elif row.rank == 2 and fs.champion %} 🥈{% endif %}</td>
+              <td>
+                {% if row.canonical in faces %}<img class="avatar" src="/face/{{ row.canonical|urlencode }}" alt="">{% else %}<span class="avatar avatar-ph">{{ row.name[:1] }}</span>{% endif %}<b>{{ row.name }}</b>
+                <span style="color:var(--muted); font-size:0.75rem;">(Seed #{{ row.seed }})</span>
+              </td>
+              <td>{{ row.played }}</td>
+              <td style="color:var(--win); font-weight:600;">{{ row.won }}</td>
+              <td style="color:var(--loss); font-weight:600;">{{ row.lost }}</td>
+              <td style="font-weight:800; color:#38bdf8;">{{ row.points }}</td>
+              <td class="{{ 'val-pos' if row.gd > 0 else ('val-neg' if row.gd < 0 else 'val-zero') }}" style="font-weight:700;">{{ '%+d'|format(row.gd) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="rules-note">
+        <b>Scoring:</b> Win = +3 pts | Win by ≥6 goals = +1 pt | 10–0 Win = +1 extra pt. Tiebreaker: Points → Goal Diff → Entered Seed.
+      </p>
+    </div>
+
+    <!-- 3 MATCHES & SCORE SUBMISSION / EDIT -->
+    <div class="card">
+      <h2>Final Matches (First to 10)</h2>
+      {% for m in fs.matches %}
+        <div class="match-card">
+          <div class="match-head">
+            <b>Match {{ m.match_no }} of 3</b>
+            {% if m.submitted %}
+              <span style="color:var(--win); font-weight:700;">✅ Completed ({{ m.score_white }} - {{ m.score_yellow }}){% if m.face_verified %} · 🔐 Face verified{% endif %}</span>
+            {% else %}
+              <span style="color:var(--accent); font-weight:600;">⏳ Pending Score</span>
+            {% endif %}
+          </div>
+
+          <div class="grid-2">
+            <div class="team-box team-1">
+              <div style="font-weight:700; font-size:0.85rem; color:var(--team1-white);">⚪ White</div>
+              <div class="role-line">
+                <span>{{ m.white_def.name }} <small style="color:var(--muted);">(S{{ m.white_def.seed }})</small></span>
+                <span class="role-tag role-def">Defender</span>
+              </div>
+              <div class="role-line">
+                <span>{{ m.white_atk.name }} <small style="color:var(--muted);">(S{{ m.white_atk.seed }})</small></span>
+                <span class="role-tag role-atk">Attacker</span>
+              </div>
+            </div>
+
+            <div class="team-box team-2">
+              <div style="font-weight:700; font-size:0.85rem; color:var(--team2-yellow);">🟡 Yellow</div>
+              <div class="role-line">
+                <span>{{ m.yellow_def.name }} <small style="color:var(--muted);">(S{{ m.yellow_def.seed }})</small></span>
+                <span class="role-tag role-def">Defender</span>
+              </div>
+              <div class="role-line">
+                <span>{{ m.yellow_atk.name }} <small style="color:var(--muted);">(S{{ m.yellow_atk.seed }})</small></span>
+                <span class="role-tag role-atk">Attacker</span>
+              </div>
+            </div>
+          </div>
+
+          {% if pending and pending.match_no == m.match_no %}
+            <div class="pending-box">
+              <span>🔐 Score <b>{{ pending.score_white }} - {{ pending.score_yellow }}</b> is waiting for both team photos ({{ pending.verified|length }}/2) · expires {{ pending.expires_at[11:16] }}</span>
+              <span style="display:flex; gap:8px;">
+                <a class="pending-link" href="/final/verify">Continue verification</a>
+                <form action="/final/cancel_verify" method="POST" style="margin:0;" onsubmit="return confirm('Cancel this pending score?');">
+                  <button type="submit" class="btn-secondary">Cancel</button>
+                </form>
+              </span>
+            </div>
+          {% endif %}
+
+          <form action="/final/submit_score/{{ m.match_no }}" method="POST" class="score-row" id="form-match-{{ m.match_no }}">
+            <label style="font-size:0.8rem; color:var(--muted);">⚪ White:</label>
+            <input type="number" name="score_white" min="0" max="10" value="{{ m.score_white if m.submitted else '' }}" placeholder="10" required {% if m.submitted %}readonly data-locked="true"{% endif %}>
+
+            <label style="font-size:0.8rem; color:var(--muted);">🟡 Yellow:</label>
+            <input type="number" name="score_yellow" min="0" max="10" value="{{ m.score_yellow if m.submitted else '' }}" placeholder="6" required {% if m.submitted %}readonly data-locked="true"{% endif %}>
+
+            {% if m.submitted %}
+              <button type="button" class="btn-secondary edit-match-btn" data-form="form-match-{{ m.match_no }}">✏️ Edit Score</button>
+              <button type="submit" class="btn save-match-btn" style="width:auto; padding:8px 14px; font-size:0.85rem; display:none;">{% if require_face %}Save & Verify{% else %}Save Update{% endif %}</button>
+            {% else %}
+              <button type="submit" class="btn" style="width:auto; padding:8px 14px; font-size:0.85rem;">{% if require_face %}Submit & Verify{% else %}Submit Score{% endif %}</button>
+            {% endif %}
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <script id="final-config" type="application/json">{{ {"top4": top4_defaults, "require_face": require_face}|tojson }}</script>
+  <script src="{{ url_for('static', filename='js/face_capture.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/final.js') }}"></script>
+</body>
+</html>

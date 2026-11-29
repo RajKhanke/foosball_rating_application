@@ -1,0 +1,1 @@
+# foosball_rating_application
